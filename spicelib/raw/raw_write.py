@@ -91,6 +91,10 @@ class RawWrite:
         self._imported_data = []
         self._new_axis = None
 
+    def _uses_fastaccess(self) -> bool:
+        # Don't know why, but complex RAW files aren't converted to FastAccess
+        return self.flag_fastaccess and self.flag_numtype != 'complex'
+
     def _str_flags(self):
         flags = [self.flag_numtype]
         if self.flag_forward:
@@ -99,7 +103,7 @@ class RawWrite:
             flags.append('log')
         if self.flag_stepped:
             flags.append('stepped')
-        if self.flag_fastaccess:
+        if self._uses_fastaccess():
             flags.append('fastaccess')
         return ' '.join(flags)
 
@@ -118,7 +122,8 @@ class RawWrite:
                 self.plot_name = self.plot_name or 'Transient Analysis'
                 flag_numtype = 'real'
             elif trace.whattype == 'frequency':
-                if (trace.numerical_type != 'complex' and self.flag_numtype != 'complex') or 'Noise' in self.plot_name:
+                if (trace.numerical_type != 'complex' and self.flag_numtype != 'complex') \
+                        or 'Noise' in (self.plot_name or ''):
                     self.plot_name = self.plot_name or 'Noise Spectral Density - (V/Hz½ or A/Hz½)'
                     flag_numtype = 'real'
                 else:
@@ -165,8 +170,7 @@ class RawWrite:
             f.write(f"\t{i}\t{trace.name}\t{trace.whattype}\n".encode(self.encoding))
         total_bytes = 0
         f.write("Binary:\n".encode(self.encoding))
-        if self.flag_fastaccess and self.flag_numtype != 'complex':  # Don't know why, but complex RAW files aren't
-            # converted to FastAccess
+        if self._uses_fastaccess():
             for trace in self._traces:
                 f.write(trace.data.tobytes())
         else:

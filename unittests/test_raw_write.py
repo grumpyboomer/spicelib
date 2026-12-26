@@ -219,6 +219,19 @@ class TestRawWrite(unittest.TestCase):
         LW.save(temp_dir + "PI_filter_rewritten_fast.raw")
         self.equal_raw_files(golden_dir + "PI_filter_rewritten_fast.raw", temp_dir + "PI_filter_rewritten_fast.raw")
 
+    def test_write_ac_default_access(self):
+        """Complex data is never written in fast access format, so the header can't say that it is"""
+        freq = np.array([1, 10, 100, 1000], dtype=complex)
+        LW = RawWrite(numtype='complex')
+        LW.add_trace(Trace('frequency', freq, numerical_type='complex'))
+        LW.add_trace(Trace('V(out)', freq * (1 + 2j), numerical_type='complex'))
+        LW.save(temp_dir + "ac.raw")
+        LR = RawRead(temp_dir + "ac.raw")
+        self.assertEqual('AC Analysis', LR.get_plot_name())
+        self.assertNotIn('fastaccess', LR.get_raw_property('Flags'))
+        np.testing.assert_array_equal(LR.get_axis(), freq)
+        np.testing.assert_array_equal(LR.get_wave('V(out)'), freq * (1 + 2j))
+
     def test_write_tran(self):
         LR = RawRead(testfiles_dir + "TRAN - STEP.raw")
         LW = RawWrite()
